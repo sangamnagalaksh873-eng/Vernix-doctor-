@@ -1,0 +1,35 @@
+{
+  "version": "v1.2",
+  "approvalStatus": "UNVALIDATED_DEMO",
+  "notImplementedChecks": ["urgent image cues"],
+  "rules": [
+    {
+      "id": "chest-pain",
+      "label": "Chest pain reported",
+      "checkId": "chestPain",
+      "symptomId": "primarySymptoms-chest-pain"
+    },
+    {
+      "id": "dyspnea",
+      "label": "Difficulty breathing reported",
+      "checkId": "difficultyBreathing",
+      "symptomId": "primarySymptoms-shortness-of-breath"
+    },
+    {
+      "id": "sudden-severe-dizziness",
+      "label": "Sudden severe dizziness reported",
+      "checkId": "suddenSevereDizziness"
+    },
+    {
+      "id": "confusion",
+      "label": "Confusion reported",
+      "checkId": "confusion",
+      "symptomId": "primarySymptoms-confusion"
+    },
+    {
+      "id": "high-fever-toxic-signs",
+      "label": "High fever with toxic signs reported",
+      "checkId": "highFeverToxicSigns"
+    }
+  ]
+}

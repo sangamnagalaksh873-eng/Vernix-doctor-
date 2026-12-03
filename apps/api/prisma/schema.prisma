@@ -1,0 +1,244 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Session {
+  id                 String              @id @default(uuid())
+  patientId          String?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  transcript         String              @default("")
+  photoStatus        String              @default("NOT_CAPTURED")
+  deferredBloodTests Boolean             @default(false)
+  consent            Consent?
+  transcripts        Transcript[]
+  symptoms           SymptomItem[]
+  photo              Photo?
+  deviceReadings     DeviceReading[]
+  triageResults      TriageResult[]
+  aiAssessment       AiAssessment?
+  photoAdjudications PhotoAdjudication[]
+  clinicianDecisions ClinicianDecision[]
+  prescriptions      Prescription[]
+  referrals          Referral[]
+  report             Report?
+  patient            Patient?            @relation(fields: [patientId], references: [id], onDelete: SetNull)
+}
+
+model Patient {
+  id          String    @id @default(uuid())
+  displayName String
+  age         Int
+  sex         String
+  isSynthetic Boolean   @default(false)
+  sessions    Session[]
+}
+
+model Consent {
+  id              String   @id @default(uuid())
+  sessionId       String   @unique
+  clinicalData    Boolean
+  rashPhotography Boolean
+  version         String
+  timestamp       DateTime @default(now())
+  session         Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+model Transcript {
+  id        String   @id @default(uuid())
+  turnId    String   @unique
+  sessionId String
+  text      String
+  startedAt DateTime
+  endedAt   DateTime
+  source    String
+  session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, startedAt])
+}
+
+model SymptomItem {
+  id        String  @id @default(uuid())
+  sessionId String
+  itemKey   String
+  category  String
+  label     String
+  status    String
+  session   Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, itemKey])
+  @@index([sessionId, category])
+}
+
+model Photo {
+  id         String   @id @default(uuid())
+  sessionId  String   @unique
+  ciphertext Bytes
+  iv         Bytes
+  authTag    Bytes
+  mimeType   String
+  createdAt  DateTime @default(now())
+  session    Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+model DeviceReading {
+  id                String   @id
+  sessionId         String
+  testCode          String
+  rawPayload        String
+  normalizedValue   Float
+  unit              String
+  deviceId          String
+  timestamp         DateTime
+  source            String
+  staffId           String?
+  referenceRangeMin Float
+  referenceRangeMax Float
+  validationStatus  String
+  session           Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, testCode])
+}
+
+model TriageResult {
+  id              String   @id @default(uuid())
+  sessionId       String
+  status          String
+  redFlags        String
+  safetyChecks    String
+  approvedPathway String
+  permittedTests  String
+  rulesetVersion  String
+  triagedAt       DateTime
+  session         Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, triagedAt])
+}
+
+model AiAssessment {
+  id         String  @id @default(uuid())
+  sessionId  String  @unique
+  status     String
+  category   String?
+  confidence Float?
+  rationale  String
+  session    Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+model ClinicianDecision {
+  id              String         @id @default(uuid())
+  sessionId       String
+  clinicianId     String
+  notes           String
+  disposition     String
+  rationale       String
+  reportHash      String?
+  reportSignature String?
+  signedAt        DateTime?
+  session         Session        @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  clinician       User           @relation(fields: [clinicianId], references: [id], onDelete: Restrict)
+  prescriptions   Prescription[]
+  referrals       Referral[]
+
+  @@index([sessionId, signedAt])
+}
+
+model Prescription {
+  id                  String             @id @default(uuid())
+  sessionId           String
+  clinicianDecisionId String?
+  position            Int                @default(0)
+  medication          String
+  form                String
+  dosage              String
+  frequency           String
+  duration            String
+  quantity            String
+  session             Session            @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  clinicianDecision   ClinicianDecision? @relation(fields: [clinicianDecisionId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId])
+}
+
+model Referral {
+  id                  String             @id @default(uuid())
+  sessionId           String
+  clinicianDecisionId String?
+  specialty           String
+  rationale           String
+  createdAt           DateTime           @default(now())
+  session             Session            @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  clinicianDecision   ClinicianDecision? @relation(fields: [clinicianDecisionId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId])
+}
+
+model Report {
+  id                     String   @id @default(uuid())
+  sessionId              String   @unique
+  generatedAt            DateTime
+  patientReportedFacts   String
+  measuredDeviceFindings String
+  aiInterpretation       String
+  clinicianLedNextSteps  String
+  photoStatus            String
+  bloodTestsDeferred     Boolean
+  session                Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id                 String              @id @default(uuid())
+  councilRegNo       String?             @unique
+  email              String              @unique
+  displayName        String?
+  passwordHash       String
+  role               String
+  active             Boolean             @default(true)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  clinicianDecisions ClinicianDecision[]
+  photoAdjudications PhotoAdjudication[]
+}
+
+model AuditEvent {
+  id          String   @id @default(uuid())
+  sequence    Int      @unique
+  timestamp   DateTime
+  actor       String
+  actorUserId String?
+  eventType   String
+  sessionId   String?
+  payload     String
+  prevHash    String
+  hash        String   @unique
+
+  @@index([timestamp])
+  @@index([sessionId, sequence])
+}
+
+model AuditChainState {
+  id         Int    @id @default(1)
+  sequence   Int    @default(0)
+  latestHash String @default("")
+}
+
+model PhotoAdjudication {
+  id                String   @id @default(uuid())
+  sessionId         String
+  clinicianId       String
+  action            String
+  category          String?
+  visibleFeatures   String
+  rationale         String
+  referralSpecialty String?
+  createdAt         DateTime @default(now())
+  session           Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  clinician         User     @relation(fields: [clinicianId], references: [id], onDelete: Restrict)
+
+  @@index([sessionId, createdAt])
+}

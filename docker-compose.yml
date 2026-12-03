@@ -1,0 +1,58 @@
+services:
+  db:
+    image: alpine:3.20
+    command: ['sh', '-c', 'mkdir -p /data && chown -R 1000:1000 /data']
+    user: '0:0'
+    volumes:
+      - sqlite_data:/data
+    restart: 'no'
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: api
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: '3000'
+      DATABASE_URL: file:/data/vinexa.db
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      PHOTO_ENCRYPTION_KEY: ${PHOTO_ENCRYPTION_KEY:?Set PHOTO_ENCRYPTION_KEY in .env}
+      REPORT_SIGNING_KEY: ${REPORT_SIGNING_KEY:?Set REPORT_SIGNING_KEY in .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS in .env}
+      MOCK_OIDC_CODE: ${MOCK_OIDC_CODE:?Set MOCK_OIDC_CODE in .env}
+      DEMO_RMP_PASSWORD: ${DEMO_RMP_PASSWORD:?Set DEMO_RMP_PASSWORD in .env}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:?Set DEMO_ADMIN_PASSWORD in .env}
+    volumes:
+      - sqlite_data:/data
+    depends_on:
+      db:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/api/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: web
+    ports:
+      - '${COMPOSE_WEB_PORT:-8080}:80'
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  sqlite_data:
